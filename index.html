@@ -1,4 +1,4 @@
-﻿<![CDATA[<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -2288,6 +2288,10 @@
       backdrop-filter: blur(2px);
     }
     #wp-status-modal.hidden { display: none; }
+    #confirm-modal { display: flex; }
+    #confirm-modal.hidden { display: none; }
+    #ar-modal { display: flex; }
+    #ar-modal.hidden { display: none; }
     .wp-status-modal-card {
       background: var(--bg2);
       border-top: 1px solid var(--border2);
@@ -2830,7 +2834,7 @@
 </div>
 
 <!-- ── CONFIRM DELETE MODAL ─────────────────────────────────────── -->
-<div id="confirm-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:550;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px);">
+<div id="confirm-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:550;align-items:center;justify-content:center;backdrop-filter:blur(2px);">
   <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);padding:24px 20px;width:calc(100% - 48px);max-width:380px;text-align:center;">
     <div style="font-family:var(--sans);font-size:15px;font-weight:700;color:var(--text);margin-bottom:6px;">Delete Leave Entry?</div>
     <div style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-bottom:4px;" id="confirm-details"></div>
@@ -2856,7 +2860,7 @@
 </div>
 
 <!-- ── AI RULES MODAL ─────────────────────────────────────────── -->
-<div id="ar-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:550;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px);">
+<div id="ar-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:550;align-items:center;justify-content:center;backdrop-filter:blur(2px);">
   <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);padding:20px;width:calc(100% - 32px);max-width:420px;max-height:80dvh;overflow-y:auto;">
     <div id="ar-modal-title" style="font-family:var(--sans);font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;">Add Rule</div>
     <div style="font-size:10px;color:var(--text3);margin-bottom:16px;">AI uses these rules when generating duty and escort plans</div>
@@ -3596,7 +3600,6 @@ async function savePartial(keysOrData, logMeta = {}) {
   try {
     const res  = await fetch(WEB_APP_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'savepartial', data, user, logMeta })
     });
     const json = await res.json();
@@ -3758,7 +3761,6 @@ function launchApp() {
     btn.addEventListener('click', () => switchTab(parseInt(btn.dataset.tab, 10)));
   });
   switchTab(1);
-  renderDashboard();
   showToast(`Welcome, ${GS.user.sseName.split(' ')[0]}!`, 'success', 2500);
 }
 
@@ -5770,7 +5772,7 @@ let _arEditId = null;    // null = new rule, string = editing existing
 function initAiRules() {
   renderArFilterBar();
   renderArList();
-  const canEdit = GS.user?.role === 'sse';
+  const canEdit = GS.user?.role === 'sse' || GS.user?.role === 'admin';
   document.getElementById('ar-add-btn').style.display = canEdit ? 'block' : 'none';
 }
 
@@ -5788,7 +5790,7 @@ function renderArFilterBar() {
 function renderArList() {
   const rules = GS.raw.aiRules || [];
   const filtered = _arFilter ? rules.filter(r => r.category === _arFilter) : rules;
-  const canEdit = GS.user?.role === 'sse';
+  const canEdit = GS.user?.role === 'sse' || GS.user?.role === 'admin';
   const el = document.getElementById('ar-list');
   const label = document.getElementById('ar-count-label');
   label.textContent = `${rules.length} rule${rules.length !== 1 ? 's' : ''} loaded`;
@@ -5915,7 +5917,7 @@ function initStaffManager() {
 }
 
 function renderSmList() {
-  const list   = GS.raw.staffList || [];
+  const list   = getStaffList();
   const showIn = document.getElementById('sm-show-inactive')?.checked;
   const filtered = list.filter(s => {
     if (!showIn && !s.active) return false;
@@ -5926,7 +5928,7 @@ function renderSmList() {
   document.getElementById('sm-count-label').textContent =
     `${list.filter(s => s.active).length} active · ${list.length} total`;
 
-  const canEdit = GS.user?.role === 'sse';
+  const canEdit = GS.user?.role === 'sse' || GS.user?.role === 'admin';
   document.getElementById('sm-list').innerHTML = filtered.map(s => {
     const inactive = !s.active ? ' sm-inactive' : '';
     const escChip  = NEVER_ESCORT_IDS.has(s.id)
@@ -5954,7 +5956,7 @@ function smFilterClick(btn) {
 }
 
 function openSmModal(id) {
-  const s = (GS.raw.staffList || []).find(s => s.id === id);
+  const s = getStaffList().find(s => String(s.id) === String(id));
   if (!s) return;
   document.getElementById('sm-edit-id').value   = id;
   document.getElementById('sm-modal-title').textContent = escHtml(s.name);
@@ -5990,8 +5992,8 @@ function smToggle(field, val, silent) {
 
 async function saveSmModal() {
   const id   = parseInt(document.getElementById('sm-edit-id').value, 10);
-  const list = GS.raw.staffList || [];
-  const idx  = list.findIndex(s => s.id === id);
+  const list = getStaffList();
+  const idx  = list.findIndex(s => String(s.id) === String(id));
   if (idx === -1) { showToast('Staff not found', 'error'); return; }
 
   const oldVal = { ...list[idx] };
@@ -6100,7 +6102,7 @@ function renderAlList(logs) {
     const action = (e.action || '').toUpperCase().replace(/ /g,'_');
     const cls    = AL_ACTION_CLASS[action] || 'staff';
     const label  = action.replace(/_/g,' ');
-    const user   = e.user || e.changedBy || '—';
+    const user   = e.name || e.user || e.changedBy || '—';
     const detail = escHtml(e.details || e.description || '—');
     const hasExtra = e.oldValue != null || e.newValue != null;
     return `<div class="al-entry">
@@ -6187,4 +6189,4 @@ function stReload() {
 window.addEventListener('DOMContentLoaded', boot);
 </script>
 </body>
-</html>]]>
+</html>
